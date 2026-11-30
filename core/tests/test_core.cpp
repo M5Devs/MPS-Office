@@ -1,56 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Self-contained test runner for mps_core (no external test framework).
 #include "mps_core.hpp"
+#include "test_support.hpp"
 
-#include <cstdio>
-#include <fstream>
 #include <string>
 #include <vector>
 
 namespace {
 
-int g_failures = 0;
-int g_checks = 0;
-
-void check(bool condition, const char* expression, const char* file, int line) {
-    ++g_checks;
-    if (!condition) {
-        ++g_failures;
-        std::fprintf(stderr, "FAIL %s:%d: %s\n", file, line, expression);
-    }
-}
-
-#define CHECK(expr) check((expr), #expr, __FILE__, __LINE__)
-
 using mps::core::DocumentKind;
-
-class TempDir {
-public:
-    TempDir() {
-        path_ = std::filesystem::temp_directory_path() / "mps_core_tests";
-        std::filesystem::remove_all(path_);
-        std::filesystem::create_directories(path_);
-    }
-    ~TempDir() {
-        std::error_code ec;
-        std::filesystem::remove_all(path_, ec);
-    }
-
-    std::filesystem::path file(const std::string& name, const std::string& contents) const {
-        const auto target = path_ / name;
-        std::ofstream out(target, std::ios::binary);
-        out.write(contents.data(), static_cast<std::streamsize>(contents.size()));
-        return target;
-    }
-
-private:
-    std::filesystem::path path_;
-};
+using mps::test::TempDir;
 
 void test_version() {
     const auto version = mps::core::version_string();
     CHECK(!version.empty());
-    CHECK(version == "0.1.0");
+    CHECK(version == "0.2.0");
     CHECK(mps::core::kVersionMajor == 0);
 }
 
@@ -85,7 +49,7 @@ void test_extension_classification() {
 }
 
 void test_sniffing() {
-    const TempDir dir;
+    const TempDir dir("mps_core_tests");
 
     const auto pdf = mps::core::sniff(dir.file("a.pdf", "%PDF-1.7\n..."));
     CHECK(pdf.status == mps::core::SniffStatus::Ok);
@@ -122,7 +86,7 @@ void test_sniffing() {
 }
 
 void test_probe_and_open() {
-    const TempDir dir;
+    const TempDir dir("mps_core_tests");
 
     const auto text = mps::core::probe(dir.file("notes.txt", "line one\nline two\n"));
     CHECK(text.has_value());
@@ -182,7 +146,6 @@ int main() {
     test_capabilities();
     test_kind_names();
 
-    std::printf("mps_core %s: %d checks, %d failure(s)\n",
-                std::string(mps::core::version_string()).c_str(), g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
+    const std::string label = "mps_core " + std::string(mps::core::version_string());
+    return mps::test::summary(label.c_str());
 }

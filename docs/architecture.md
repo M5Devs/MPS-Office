@@ -22,8 +22,9 @@ stack is a browser, and no platform reaches another through a web view.
 ## Layers
 
 1. **Core (`core/`)** — platform-neutral C++20. Owns the document model, the
-   format registry, byte-level sniffing, and metadata probing. Has no UI and no
-   third-party runtime dependency.
+   format registry, byte-level sniffing, metadata probing, and PDF rendering /
+   text extraction through MuPDF. Has no UI and no web runtime; MuPDF is the
+   only third-party dependency and is isolated behind `mps::pdf`.
 2. **Bridge** — each platform gets the smallest possible adapter: a JNI class on
    Android, a C module map plus a Swift wrapper on Apple, direct linkage on
    desktop.
@@ -54,7 +55,8 @@ ZIP containers are resolved to their payload family by inspecting entry names
 | Phase | Scope |
 | ----- | ----- |
 | 1 | Core: format registry, sniffing, metadata, tests *(done)* |
-| 2 | Desktop shell: document open, tabbed views, recent files |
-| 3 | Text and spreadsheet editors backed by the core model |
-| 4 | PDF viewer and annotation layer |
-| 5 | Android and Apple front ends over the same core |
+| 2 | PDF backend: MuPDF rendering, text extraction, search *(done)* |
+| 3 | Desktop shell: document open, tabbed views, recent files |
+| 4 | Text and spreadsheet editors backed by the core model |
+| 5 | PDF viewer and annotation layer |
+| 6 | Android and Apple front ends over the same core |

@@ -39,7 +39,14 @@ docs/      Architecture, format notes, build and contribution guides
 
 ## Building the core
 
-Requirements: a C++20 compiler (GCC 11+, Clang 14+, MSVC 19.29+) and CMake 3.20+.
+Requirements: a C++20 compiler (GCC 11+, Clang 14+, MSVC 19.29+), CMake 3.20+,
+and the MuPDF development headers:
+
+```sh
+sudo apt install libmupdf-dev      # Debian / Ubuntu
+sudo dnf install mupdf-devel       # Fedora
+brew install mupdf                 # macOS
+```
 
 ```sh
 cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release
@@ -47,10 +54,16 @@ cmake --build core/build
 ctest --test-dir core/build --output-on-failure
 ```
 
-The core produces the static library `mps_core` (alias `mps::core`) and a
-self-contained test runner, `mps_core_tests`, which verifies format
-classification, header sniffing, and metadata probing without external
-dependencies.
+Add `-DMPS_WERROR=ON` to treat compiler warnings as errors. CMake finds MuPDF
+through pkg-config when a `.pc` file is available and falls back to
+`find_path`/`find_library` otherwise; `-DMUPDF_INCLUDE_DIR=… -DMUPDF_LIBRARY=…`
+override both.
+
+The core produces the static library `mps_core` (alias `mps::core`) and two
+self-contained test runners — `mps_core_tests` and `mps_pdf_tests` — which
+verify format classification, header sniffing, metadata probing, PDF rendering,
+text extraction, and search without external test frameworks.
+
 
 ## What the core does today
 
@@ -62,6 +75,9 @@ dependencies.
 - Exposes lightweight metadata — title, size, kind, MIME — through `probe()` and
   the `Document` handle.
 - Reports which document families the build supports via `capabilities()`.
+- Renders PDF pages to straight RGBA8888 pixmaps and extracts text or searches
+  a document through the MuPDF backend (`mps::pdf`), with RAII ownership of
+  every MuPDF handle.
 
 Format parsing, rendering, and editing layers build on top of this core and are
 tracked in `docs/`.
