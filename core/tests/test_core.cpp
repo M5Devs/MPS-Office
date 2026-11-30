@@ -14,7 +14,7 @@ using mps::test::TempDir;
 void test_version() {
     const auto version = mps::core::version_string();
     CHECK(!version.empty());
-    CHECK(version == "0.2.0");
+    CHECK(version == "0.3.0");
     CHECK(mps::core::kVersionMajor == 0);
 }
 

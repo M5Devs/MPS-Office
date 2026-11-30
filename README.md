@@ -23,7 +23,7 @@ format is handled by the shared C++20 engine underneath.
 | ------- | ----- | ------ |
 | `core/` | C++20 shared engine | Builds & tested on Linux |
 | `desktop/` | Native C++ desktop app | Scaffolding |
-| `android/` | Kotlin + Jetpack Compose (Material 3) + JNI | Scaffolding |
+| `android/` | Kotlin + Jetpack Compose (Material 3) + JNI | Builds a debug APK (PDF reader: render, page nav, search, night mode) |
 | `apple/` | Swift + SwiftUI | Scaffolding |
 
 ## Repository layout
@@ -64,6 +64,22 @@ self-contained test runners — `mps_core_tests` and `mps_pdf_tests` — which
 verify format classification, header sniffing, metadata probing, PDF rendering,
 text extraction, and search without external test frameworks.
 
+
+## Building the Android app
+
+The Android front end links MuPDF directly as a native library, so the static
+libraries are cross-compiled once per ABI before the first Gradle build:
+
+```sh
+export ANDROID_HOME="$HOME/android-sdk"
+android/scripts/build-mupdf-android.sh     # MuPDF 1.25.1 → third_party/mupdf-android/
+cd android && ./gradlew assembleDebug
+```
+
+`./gradlew assembleDebug` produces `app/build/outputs/apk/debug/app-debug.apk`
+(`com.m5dev.mpsoffice`, minSdk 24, targetSdk 35). See
+[`android/README.md`](android/README.md) for the JNI contract, layout, and size
+notes.
 
 ## What the core does today
 

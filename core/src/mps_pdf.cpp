@@ -472,6 +472,20 @@ std::vector<SearchHit> PdfDocument::search(std::string_view query) const {
 
 std::string_view last_error() noexcept { return g_last_error; }
 
+void copy_rgba_rows(const std::uint8_t* src, std::size_t src_stride, std::uint8_t* dst,
+                    std::size_t dst_stride, std::size_t row_bytes, std::size_t rows) noexcept {
+    if (src == nullptr || dst == nullptr || row_bytes == 0U) {
+        return;
+    }
+    if (src_stride == dst_stride) {
+        std::memcpy(dst, src, src_stride * rows);
+        return;
+    }
+    for (std::size_t row = 0; row < rows; ++row) {
+        std::memcpy(dst + (row * dst_stride), src + (row * src_stride), row_bytes);
+    }
+}
+
 std::string_view backend_version() noexcept { return std::string_view(FZ_VERSION); }
 
 }  // namespace mps::pdf

@@ -302,6 +302,48 @@ void test_backend_version() {
     CHECK(version.find('.') != std::string_view::npos);
 }
 
+void test_copy_rgba_rows() {
+    // Mirrors the Android path: MuPDF rows are tight, Bitmap rows may be padded.
+    constexpr std::size_t width_px = 3;
+    constexpr std::size_t rows = 2;
+    constexpr std::size_t row_bytes = width_px * 4U;
+
+    std::vector<std::uint8_t> src(row_bytes * rows);
+    for (std::size_t i = 0; i < src.size(); ++i) {
+        src[i] = static_cast<std::uint8_t>(i + 1U);
+    }
+
+    constexpr std::size_t dst_stride = row_bytes + 5U;  // padded, like AndroidBitmap
+    std::vector<std::uint8_t> dst(dst_stride * rows, 0xEEU);
+
+    mps::pdf::copy_rgba_rows(src.data(), row_bytes, dst.data(), dst_stride, row_bytes, rows);
+
+    CHECK(std::equal(src.begin(), src.begin() + static_cast<std::ptrdiff_t>(row_bytes),
+                     dst.begin()));
+    CHECK(std::equal(src.begin() + static_cast<std::ptrdiff_t>(row_bytes), src.end(),
+                     dst.begin() + static_cast<std::ptrdiff_t>(dst_stride)));
+    // Padding bytes stay untouched.
+    for (std::size_t row = 0; row < rows; ++row) {
+        for (std::size_t pad = row_bytes; pad < dst_stride; ++pad) {
+            CHECK(dst[row * dst_stride + pad] == 0xEEU);
+        }
+    }
+
+    // Identical strides copy the whole block in one go.
+    std::vector<std::uint8_t> tight(row_bytes * rows, 0U);
+    mps::pdf::copy_rgba_rows(src.data(), row_bytes, tight.data(), row_bytes, row_bytes, rows);
+    CHECK(tight == src);
+
+    // Degenerate input must not write anything.
+    std::vector<std::uint8_t> untouched(8, 0x7FU);
+    mps::pdf::copy_rgba_rows(nullptr, row_bytes, untouched.data(), 8U, row_bytes, 1U);
+    mps::pdf::copy_rgba_rows(src.data(), row_bytes, nullptr, 8U, row_bytes, 1U);
+    mps::pdf::copy_rgba_rows(src.data(), row_bytes, untouched.data(), 8U, 0U, 1U);
+    for (const auto value : untouched) {
+        CHECK(value == 0x7FU);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -309,6 +351,7 @@ int main() {
     const std::vector<std::uint8_t> bytes = as_bytes(pdf);
 
     test_backend_version();
+    test_copy_rgba_rows();
     test_open_memory_and_metadata(bytes);
     test_render(bytes);
     test_text_and_search(bytes);

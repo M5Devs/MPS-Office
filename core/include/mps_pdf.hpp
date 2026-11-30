@@ -90,6 +90,14 @@ private:
 /// Description of the most recent failure on the calling thread.
 std::string_view last_error() noexcept;
 
+/// Copies a rasterised page into a destination buffer that may be padded:
+/// `dst_stride` is allowed to exceed `src_stride`, which is what Android's
+/// Bitmap pixel buffers look like. Both buffers hold `rows` rows of
+/// `row_bytes` bytes.
+void copy_rgba_rows(const std::uint8_t* src, std::size_t src_stride,
+                    std::uint8_t* dst, std::size_t dst_stride,
+                    std::size_t row_bytes, std::size_t rows) noexcept;
+
 /// MuPDF version this build is linked against.
 std::string_view backend_version() noexcept;
 

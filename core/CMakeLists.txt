@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(mps_core
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "MPS-Office shared C++20 engine"
     LANGUAGES CXX)
 
@@ -33,29 +33,55 @@ function(mps_enable_warnings target)
 endfunction()
 
 # --- MuPDF: PDF rendering and text extraction ------------------------------
-find_package(PkgConfig QUIET)
-if(PkgConfig_FOUND)
-    pkg_check_modules(MUPDF_PC QUIET mupdf)
-endif()
-
-if(MUPDF_PC_FOUND)
-    set(MPS_MUPDF_LIBRARIES ${MUPDF_PC_LINK_LIBRARIES})
-    set(MPS_MUPDF_INCLUDE_DIRS ${MUPDF_PC_INCLUDE_DIRS})
-    message(STATUS "MuPDF ${MUPDF_PC_VERSION} found via pkg-config")
-else()
-    find_path(MUPDF_INCLUDE_DIR NAMES mupdf/fitz.h)
-    find_library(MUPDF_LIBRARY NAMES mupdf)
-    if(NOT MUPDF_INCLUDE_DIR OR NOT MUPDF_LIBRARY)
+# Discovery order:
+#   1. MPS_MUPDF_ROOT  - a prebuilt tree (<root>/include, <root>/lib/*.a), used
+#      for cross-compiles such as Android where no host package applies.
+#   2. pkg-config      - the distro's mupdf.pc, when one is shipped.
+#   3. find_path / find_library - plain host lookup.
+if(MPS_MUPDF_ROOT)
+    set(MPS_MUPDF_INCLUDE_DIRS "${MPS_MUPDF_ROOT}/include")
+    set(MPS_MUPDF_LIBRARIES "")
+    # Static archives must be linked in dependency order: MuPDF first, then
+    # the bundled thirdparty archive it calls into.
+    foreach(mupdf_lib mupdf mupdf-third)
+        if(EXISTS "${MPS_MUPDF_ROOT}/lib/lib${mupdf_lib}.a")
+            list(APPEND MPS_MUPDF_LIBRARIES "${MPS_MUPDF_ROOT}/lib/lib${mupdf_lib}.a")
+        endif()
+    endforeach()
+    if(NOT MPS_MUPDF_LIBRARIES)
         message(FATAL_ERROR
-            "MuPDF development files not found.\n"
-            "  Debian/Ubuntu: sudo apt install libmupdf-dev\n"
-            "  Fedora:        sudo dnf install mupdf-devel\n"
-            "  macOS:         brew install mupdf\n"
-            "  Or pass -DMUPDF_INCLUDE_DIR=<dir> -DMUPDF_LIBRARY=<file>.")
+            "MPS_MUPDF_ROOT=${MPS_MUPDF_ROOT} contains no lib/*.a MuPDF archives.")
     endif()
-    set(MPS_MUPDF_LIBRARIES ${MUPDF_LIBRARY})
-    set(MPS_MUPDF_INCLUDE_DIRS ${MUPDF_INCLUDE_DIR})
-    message(STATUS "MuPDF: ${MUPDF_LIBRARY} (headers: ${MUPDF_INCLUDE_DIR})")
+    message(STATUS "MuPDF: prebuilt at ${MPS_MUPDF_ROOT}")
+elseif(ANDROID)
+    message(FATAL_ERROR
+        "Cross-compiling for Android needs a prebuilt MuPDF. Pass "
+        "-DMPS_MUPDF_ROOT=<dir> (see android/scripts/build-mupdf-android.sh).")
+else()
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(MUPDF_PC QUIET mupdf)
+    endif()
+
+    if(MUPDF_PC_FOUND)
+        set(MPS_MUPDF_LIBRARIES ${MUPDF_PC_LINK_LIBRARIES})
+        set(MPS_MUPDF_INCLUDE_DIRS ${MUPDF_PC_INCLUDE_DIRS})
+        message(STATUS "MuPDF ${MUPDF_PC_VERSION} found via pkg-config")
+    else()
+        find_path(MUPDF_INCLUDE_DIR NAMES mupdf/fitz.h)
+        find_library(MUPDF_LIBRARY NAMES mupdf)
+        if(NOT MUPDF_INCLUDE_DIR OR NOT MUPDF_LIBRARY)
+            message(FATAL_ERROR
+                "MuPDF development files not found.\n"
+                "  Debian/Ubuntu: sudo apt install libmupdf-dev\n"
+                "  Fedora:        sudo dnf install mupdf-devel\n"
+                "  macOS:         brew install mupdf\n"
+                "  Or pass -DMUPDF_INCLUDE_DIR=<dir> -DMUPDF_LIBRARY=<file>.")
+        endif()
+        set(MPS_MUPDF_LIBRARIES ${MUPDF_LIBRARY})
+        set(MPS_MUPDF_INCLUDE_DIRS ${MUPDF_INCLUDE_DIR})
+        message(STATUS "MuPDF: ${MUPDF_LIBRARY} (headers: ${MUPDF_INCLUDE_DIR})")
+    endif()
 endif()
 
 add_library(mps_mupdf INTERFACE IMPORTED)

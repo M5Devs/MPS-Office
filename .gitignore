@@ -69,7 +69,6 @@ MODULE.bazel.lock
 
 # --- Android / Gradle ------------------------------------------------------
 .gradle/
-gradle/wrapper/gradle-wrapper.jar
 local.properties
 *.apk
 *.aab
@@ -77,6 +76,7 @@ local.properties
 *.dex
 *.class
 *.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 *.hprof
 captures/
 .externalNativeBuild/
@@ -169,5 +169,9 @@ __pycache__/
 *.pyc
 node_modules/
 
+# Prebuilt MuPDF for Android (regenerate with android/scripts/build-mupdf-android.sh)
+third_party/mupdf-android/
+
 # --- Agent scratch ---------------------------------------------------------
 .agent_tmp/
+.openhands/

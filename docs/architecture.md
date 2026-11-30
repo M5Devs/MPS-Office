@@ -56,7 +56,29 @@ ZIP containers are resolved to their payload family by inspecting entry names
 | ----- | ----- |
 | 1 | Core: format registry, sniffing, metadata, tests *(done)* |
 | 2 | PDF backend: MuPDF rendering, text extraction, search *(done)* |
-| 3 | Desktop shell: document open, tabbed views, recent files |
-| 4 | Text and spreadsheet editors backed by the core model |
-| 5 | PDF viewer and annotation layer |
-| 6 | Android and Apple front ends over the same core |
+| 3 | Android app: PDF reader with rendering, paging, search, night mode *(done)* |
+| 4 | Desktop shell: document open, tabbed views, recent files |
+| 5 | Text and spreadsheet editors backed by the core model |
+| 6 | Apple front end over the same core |
+
+## Android specifics
+
+The Android front end is the first platform to exercise `mps::pdf` end to end.
+
+- **Rendering path.** `ReaderViewModel` renders on `Dispatchers.IO`;
+  `mps_jni.cpp` allocates an `ARGB_8888` bitmap and copies MuPDF's RGBA8888 rows
+  into the locked pixel buffer. The row copy lives in the core as
+  `mps::pdf::copy_rgba_rows` so the host tests cover padded strides, which is
+  exactly what `AndroidBitmap` hands out.
+- **Threading.** `PdfDocument` is const-accessible from multiple threads; the
+  ViewModel keeps a single document per screen and closes it in `onCleared`.
+  Rendered pages are memoised in a process-wide `LruCache` keyed by
+  `uri#page#scale`.
+- **Search.** MuPDF returns quads in page points; the UI maps them onto the
+  fitted bitmap rect, so highlights stay aligned at any zoom or aspect ratio.
+- **Night mode.** A colour-matrix filter over the cached bitmap — no re-render,
+  no second cache entry.
+- **MuPDF packaging.** Cross-compiled from the 1.25.1 source tarball with the
+  NDK (`OS=Android`, `-fPIC`), staged per ABI by
+  `android/scripts/build-mupdf-android.sh`, and linked as a static archive into
+  `libmpspdf.so`. The trees are gitignored; the script is the reproducible path.
